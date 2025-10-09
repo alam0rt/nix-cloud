@@ -17,3 +17,4 @@ kube_node
 
 [k8s_cluster:vars]
 network_id=${network_id}
+nix run github:nix-community/nixos-anywhere -- --flake .#hetzner-cloud-aarch64

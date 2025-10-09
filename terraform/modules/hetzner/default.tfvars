@@ -19,18 +19,10 @@ machines = {
   },
 }
 
-nodeport_whitelist = [
-  "0.0.0.0/0"
-]
-
 ingress_whitelist = [
   "0.0.0.0/0"
 ]
 
 ssh_whitelist = [
-  "0.0.0.0/0"
-]
-
-api_server_whitelist = [
   "0.0.0.0/0"
 ]

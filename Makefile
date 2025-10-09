@@ -1,15 +1,15 @@
-cluster=omar
+name=mojo
 
 include .env
 
-CHDIR := $(PWD)/contrib/terraform/hetzner
-INVENTORY := $(PWD)/$(cluster)
-TFVARS := $(INVENTORY)/default.tfvars
-TFSTATE := $(INVENTORY)/terraform.tfstate
-PLAN := $(INVENTORY)/plan.out
+CHDIR := $(PWD)/terraform/modules/hetzner
+PROJECT := $(PWD)/$(name)
+TFVARS := $(PROJECT)/default.tfvars
+TFSTATE := $(PROJECT)/terraform.tfstate
+PLAN := $(PROJECT)/plan.out
 TERRAFORM := HCLOUD_TOKEN=$(HCLOUD_TOKEN) tofu
 
-HOSTS := $(shell awk '/ansible_host/ {print $$3}' < $(INVENTORY)/inventory.ini | cut -d= -f2)
+HOSTS := $(shell awk '/ansible_host/ {print $$3}' < $(PROJECT)/inventory.ini | cut -d= -f2)
 
 COMMAND := who
 
@@ -28,11 +28,14 @@ init:
 plan:
 	$(TERRAFORM) -chdir=$(CHDIR) plan -var-file=$(TFVARS) -out=$(PLAN) -state=$(TFSTATE)
 
-$(INVENTORY)/plan.out: plan
+$(PROJECT)/plan.out: plan
 
 apply: plan
 	$(TERRAFORM) -chdir=$(CHDIR) apply -state=$(TFSTATE) $(PLAN)
-	cp $(CHDIR)/inventory.ini $(INVENTORY)/inventory.ini
+	cp $(CHDIR)/inventory.ini $(PROJECT)/inventory.ini
+
+destroy:
+	$(TERRAFORM) -chdir=$(CHDIR) destroy -var-file=$(TFVARS) -state=$(TFSTATE)
 
 all: apply
 
