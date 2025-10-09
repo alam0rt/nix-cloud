@@ -1,16 +1,27 @@
 {
   inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixpkgs-unstable";
   inputs.disko.url = "github:nix-community/disko";
+  inputs.systems.url = "github:nix-systems/default";
   inputs.disko.inputs.nixpkgs.follows = "nixpkgs";
   inputs.nixos-facter-modules.url = "github:numtide/nixos-facter-modules";
+  inputs.flake-utils = {
+    url = "github:numtide/flake-utils";
+    inputs.systems.follows = "systems";
+  };
 
   outputs =
     {
       nixpkgs,
       disko,
+      flake-utils,
       nixos-facter-modules,
       ...
     }:
+    flake-utils.lib.eachDefaultSystem (
+      system:
+      let
+        pkgs = nixpkgs.legacyPackages.${system};
+    in
     {
       # Slightly experimental: Like generic, but with nixos-facter (https://github.com/numtide/nixos-facter)
       # nixos-anywhere --flake .#generic-nixos-facter --generate-hardware-config nixos-facter facter.json <hostname>
@@ -40,5 +51,15 @@
           ./hardware-configuration.nix
         ];
       };
-    };
+
+      devShells.default = pkgs.mkShell {
+        packages = [
+          pkgs.bashInteractive
+          pkgs.opentofu
+          pkgs.vendir
+          pkgs.sops
+        ];
+      };
+    }
+  );
 }
