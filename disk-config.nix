@@ -31,6 +31,13 @@
               vg = "pool";
             };
           };
+          plainSwap = {
+            size = "16G";
+            content = {
+              type = "swap";
+              discardPolicy = "both";
+            };
+          };
         };
       };
     };
