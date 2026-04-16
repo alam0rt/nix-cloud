@@ -12,6 +12,7 @@
 
   outputs =
     {
+      self,
       nixpkgs,
       disko,
       flake-utils,
@@ -42,6 +43,31 @@
           };
           services.openssh.enable = true;
         };
+
+      # Example: LB + web backend. Deploy with:
+      #   make name=example apply
+      #   make name=example output   # note the private IPs
+      #   nixos-anywhere --flake .#example-lb <lb-public-ip>
+      #   nixos-anywhere --flake .#example-web <web-public-ip>
+      nixosConfigurations.example-lb = nixpkgs.lib.nixosSystem {
+        system = "x86_64-linux";
+        modules = [
+          self.nixosModules.hetzner
+          ./examples/lb.nix
+          {
+            # Set to web server's private IP from `make name=example output`
+            lb.backendIp = "10.0.10.2";
+          }
+        ];
+      };
+
+      nixosConfigurations.example-web = nixpkgs.lib.nixosSystem {
+        system = "x86_64-linux";
+        modules = [
+          self.nixosModules.hetzner
+          ./examples/web.nix
+        ];
+      };
     }
     // flake-utils.lib.eachDefaultSystem (
       system:
