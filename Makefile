@@ -9,7 +9,7 @@ TFSTATE := $(PROJECT)/terraform.tfstate
 PLAN := $(PROJECT)/plan.out
 TERRAFORM := HCLOUD_TOKEN=$(HCLOUD_TOKEN) tofu
 
-.PHONY: init plan apply destroy output encrypt decrypt
+.PHONY: init plan apply destroy output topology deploy encrypt decrypt
 
 init:
 	$(TERRAFORM) -chdir=$(CHDIR) init
@@ -19,12 +19,25 @@ plan:
 
 apply: plan
 	$(TERRAFORM) -chdir=$(CHDIR) apply -state=$(TFSTATE) $(PLAN)
+	@$(MAKE) --no-print-directory topology
 
 destroy:
 	$(TERRAFORM) -chdir=$(CHDIR) destroy -var-file=$(TFVARS) -state=$(TFSTATE)
 
 output:
 	$(TERRAFORM) -chdir=$(CHDIR) output -state=$(TFSTATE)
+
+topology:
+	@$(TERRAFORM) -chdir=$(CHDIR) output -json -state=$(TFSTATE) | \
+	  jq '.server_ips.value // {}' > topology.json
+	@echo "Wrote topology.json"
+
+deploy: topology
+	@jq -r 'to_entries[] | .key + " " + .value.public_ip' topology.json | \
+	while read -r name ip; do \
+	  echo "Deploying $$name to $$ip..."; \
+	  nix run github:nix-community/nixos-anywhere -- --flake ".#$$name" "root@$$ip"; \
+	done
 
 ## sops
 encrypt:

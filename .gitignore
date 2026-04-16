@@ -3,3 +3,4 @@
 .env
 terraform.tfstate*
 plan.out
+topology.json
