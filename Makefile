@@ -9,35 +9,22 @@ TFSTATE := $(PROJECT)/terraform.tfstate
 PLAN := $(PROJECT)/plan.out
 TERRAFORM := HCLOUD_TOKEN=$(HCLOUD_TOKEN) tofu
 
-HOSTS := $(shell awk '/ansible_host/ {print $$3}' < $(PROJECT)/inventory.ini | cut -d= -f2)
+.PHONY: init plan apply destroy output encrypt decrypt
 
-COMMAND := who
-
-.PHONY: all plan apply decrypt encrypt init upgrade_cluster ssh restart-nginx-proxy help facts scale remove_node
-
-ssh:
-	@for host in $(HOSTS); do ssh -t ubuntu@$$host "$(COMMAND)"; done
-
-vendor/:
-	vendir sync
-
-## terraform
 init:
 	$(TERRAFORM) -chdir=$(CHDIR) init
 
 plan:
 	$(TERRAFORM) -chdir=$(CHDIR) plan -var-file=$(TFVARS) -out=$(PLAN) -state=$(TFSTATE)
 
-$(PROJECT)/plan.out: plan
-
 apply: plan
 	$(TERRAFORM) -chdir=$(CHDIR) apply -state=$(TFSTATE) $(PLAN)
-	cp $(CHDIR)/inventory.ini $(PROJECT)/inventory.ini
 
 destroy:
 	$(TERRAFORM) -chdir=$(CHDIR) destroy -var-file=$(TFVARS) -state=$(TFSTATE)
 
-all: apply
+output:
+	$(TERRAFORM) -chdir=$(CHDIR) output -state=$(TFSTATE)
 
 ## sops
 encrypt:

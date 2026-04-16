@@ -1,46 +1,49 @@
 variable "zone" {
-  description = "The zone where to run the cluster"
+  description = "Hetzner location (e.g. ash, hel1, fsn1)"
+  type        = string
 }
+
 variable "network_zone" {
-  description = "The network zone where the cluster is running"
+  description = "Hetzner network zone"
+  type        = string
   default     = "eu-central"
 }
 
 variable "prefix" {
   description = "Prefix for resource names"
+  type        = string
   default     = "default"
 }
 
 variable "machines" {
-  description = "Cluster machines"
+  description = "Servers to provision"
   type = map(object({
-    node_type = string
-    size      = string
-    image     = string
+    size  = string
+    image = string
   }))
 }
 
 variable "ssh_public_keys" {
-  description = "Public SSH key which are injected into the VMs."
+  description = "Public SSH keys injected into VMs via cloud-init"
   type        = list(string)
 }
 
-variable "ssh_private_key_path" {
-  description = "Private SSH key which connect to the VMs."
-  type        = string
-  default     = "~/.ssh/id_rsa"
-}
-
 variable "ssh_whitelist" {
-  description = "List of IP ranges (CIDR) to whitelist for ssh"
+  description = "CIDR ranges allowed SSH access"
   type        = list(string)
 }
 
 variable "ingress_whitelist" {
-  description = "List of IP ranges (CIDR) to whitelist for HTTP"
+  description = "CIDR ranges allowed HTTP/HTTPS access"
   type        = list(string)
 }
 
-variable "inventory_file" {
-  description = "Where to store the generated inventory file"
+variable "private_network_cidr" {
+  type    = string
+  default = "10.0.0.0/16"
+}
+
+variable "private_subnet_cidr" {
+  type    = string
+  default = "10.0.10.0/24"
 }

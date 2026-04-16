@@ -1,12 +1,13 @@
 {
-  inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixpkgs-unstable";
-  inputs.disko.url = "github:nix-community/disko";
-  inputs.systems.url = "github:nix-systems/default";
-  inputs.disko.inputs.nixpkgs.follows = "nixpkgs";
-  inputs.nixos-facter-modules.url = "github:numtide/nixos-facter-modules";
-  inputs.flake-utils = {
-    url = "github:numtide/flake-utils";
-    inputs.systems.follows = "systems";
+  inputs = {
+    nixpkgs.url = "github:NixOS/nixpkgs/nixpkgs-unstable";
+    disko.url = "github:nix-community/disko";
+    disko.inputs.nixpkgs.follows = "nixpkgs";
+    systems.url = "github:nix-systems/default";
+    flake-utils = {
+      url = "github:numtide/flake-utils";
+      inputs.systems.follows = "systems";
+    };
   };
 
   outputs =
@@ -14,52 +15,47 @@
       nixpkgs,
       disko,
       flake-utils,
-      nixos-facter-modules,
       ...
     }:
-    flake-utils.lib.eachDefaultSystem (
+    {
+      # Import this module in your nix-config for any host targeting Hetzner.
+      # It provides: disko disk layout, GRUB/EFI boot, qemu guest profile, openssh.
+      # Your nix-config adds everything else (users, packages, services).
+      #
+      # Usage in nix-config flake.nix:
+      #   inputs.nix-cloud.url = "github:alam0rt/nix-cloud";
+      #   nixosConfigurations.sauron-2 = nixpkgs.lib.nixosSystem {
+      #     modules = [ nix-cloud.nixosModules.hetzner ./hosts/sauron-2.nix ];
+      #   };
+      nixosModules.hetzner =
+        { modulesPath, ... }:
+        {
+          imports = [
+            disko.nixosModules.disko
+            (modulesPath + "/installer/scan/not-detected.nix")
+            (modulesPath + "/profiles/qemu-guest.nix")
+            ./disk-config.nix
+          ];
+          boot.loader.grub = {
+            efiSupport = true;
+            efiInstallAsRemovable = true;
+          };
+          services.openssh.enable = true;
+        };
+    }
+    // flake-utils.lib.eachDefaultSystem (
       system:
       let
         pkgs = nixpkgs.legacyPackages.${system};
-    in
-    {
-      # Slightly experimental: Like generic, but with nixos-facter (https://github.com/numtide/nixos-facter)
-      # nixos-anywhere --flake .#generic-nixos-facter --generate-hardware-config nixos-facter facter.json <hostname>
-      nixosConfigurations.hetzner-cloud-aarch64 = nixpkgs.lib.nixosSystem {
-        system = "aarch64-linux";
-        modules = [
-          disko.nixosModules.disko
-          ./configuration.nix
-          nixos-facter-modules.nixosModules.facter
-          {
-            config.facter.reportPath =
-              if builtins.pathExists ./facter.json then
-                ./facter.json
-              else
-                throw "Have you forgotten to run nixos-anywhere with `--generate-hardware-config nixos-facter ./facter.json`?";
-          }
-        ];
-      };
-
-      # Use this for all other targets
-      # nixos-anywhere --flake .#generic --generate-hardware-config nixos-generate-config ./hardware-configuration.nix <hostname>
-      nixosConfigurations.generic = nixpkgs.lib.nixosSystem {
-        system = "x86_64-linux";
-        modules = [
-          disko.nixosModules.disko
-          ./configuration.nix
-          ./hardware-configuration.nix
-        ];
-      };
-
-      devShells.default = pkgs.mkShell {
-        packages = [
-          pkgs.bashInteractive
-          pkgs.opentofu
-          pkgs.vendir
-          pkgs.sops
-        ];
-      };
-    }
-  );
+      in
+      {
+        devShells.default = pkgs.mkShell {
+          packages = [
+            pkgs.bashInteractive
+            pkgs.opentofu
+            pkgs.sops
+          ];
+        };
+      }
+    );
 }

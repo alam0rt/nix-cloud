@@ -1,51 +1,64 @@
 provider "hcloud" {}
 
-module "nixos" {
-  source = "./modules/cluster"
-
-  prefix = var.prefix
-
-  zone = var.zone
-
-  machines = var.machines
-
-  ssh_public_keys = var.ssh_public_keys
-  network_zone    = var.network_zone
-
-  ssh_whitelist        = var.ssh_whitelist
-  ingress_whitelist    = var.ingress_whitelist
+resource "hcloud_network" "main" {
+  name     = "${var.prefix}-network"
+  ip_range = var.private_network_cidr
 }
 
-#
-# Generate ansible inventory
-#
-
-locals {
-  inventory = templatefile(
-    "${path.module}/templates/inventory.tpl",
-    {
-      connection_strings_master = join("\n", formatlist("%s ansible_user=ubuntu ansible_host=%s ip=%s etcd_member_name=etcd%d",
-        keys(module.nixos.master_ip_addresses),
-        values(module.nixos.master_ip_addresses).*.public_ip,
-        values(module.nixos.master_ip_addresses).*.private_ip,
-      range(1, length(module.nixos.master_ip_addresses) + 1)))
-      connection_strings_worker = join("\n", formatlist("%s ansible_user=ubuntu ansible_host=%s ip=%s",
-        keys(module.nixos.worker_ip_addresses),
-        values(module.nixos.worker_ip_addresses).*.public_ip,
-      values(module.nixos.worker_ip_addresses).*.private_ip))
-      list_master = join("\n", keys(module.nixos.master_ip_addresses))
-      list_worker = join("\n", keys(module.nixos.worker_ip_addresses))
-      network_id  = module.nixos.network_id
-    }
-  )
+resource "hcloud_network_subnet" "main" {
+  type         = "cloud"
+  network_id   = hcloud_network.main.id
+  network_zone = var.network_zone
+  ip_range     = var.private_subnet_cidr
 }
 
-resource "null_resource" "inventories" {
-  provisioner "local-exec" {
-    command = "echo '${local.inventory}' > ${var.inventory_file}"
+resource "hcloud_server" "machine" {
+  for_each = var.machines
+
+  lifecycle {
+    ignore_changes = [user_data]
   }
 
-  triggers = {
-    template = local.inventory
+  name        = "${var.prefix}-${each.key}"
+  image       = each.value.image
+  server_type = each.value.size
+  location    = var.zone
+
+  user_data = templatefile(
+    "${path.module}/templates/cloud-init.tmpl",
+    { ssh_public_keys = var.ssh_public_keys }
+  )
+
+  firewall_ids = [hcloud_firewall.main.id]
+}
+
+resource "hcloud_server_network" "machine" {
+  for_each  = hcloud_server.machine
+  server_id = each.value.id
+  subnet_id = hcloud_network_subnet.main.id
+}
+
+resource "hcloud_firewall" "main" {
+  name = "${var.prefix}-firewall"
+
+  rule {
+    direction  = "in"
+    protocol   = "tcp"
+    port       = "22"
+    source_ips = var.ssh_whitelist
+  }
+
+  rule {
+    direction  = "in"
+    protocol   = "tcp"
+    port       = "80"
+    source_ips = var.ingress_whitelist
+  }
+
+  rule {
+    direction  = "in"
+    protocol   = "tcp"
+    port       = "443"
+    source_ips = var.ingress_whitelist
   }
 }
